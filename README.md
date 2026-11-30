@@ -205,7 +205,7 @@ stable:
   file, relative to the output directory). `missing_since` records when
   claude.ai first answered 404; the local copy is kept.
 - **`cowork/sessions.json`**: the latest list of Cowork sessions:
-  `fetched_at`, `orgs` (the organizations listed) and `sessions`, each with
+  `fetched_at`, `orgs` (the organizations listed, by any login) and `sessions`, each with
   `id`, `org`, `title`, `created_at`, `updated_at`, `last_event_at`,
   `user_message_count` and `folders` (the folders attached to the session).
   It holds no session content. It is rewritten on every sync but committed
@@ -236,7 +236,10 @@ stable:
 - Project chats are also enumerated project by project, through an endpoint
   that was untested at release for lack of an account with project chats.
   Whether the main list includes archived chats was also untested.
-- Only one claude.ai login (the one in your Chrome profile) is synced.
+- Each copy of the extension syncs the claude.ai login of its own Chrome
+  profile. To sync several logins, install it in each profile: all of them
+  write to the same listener and data folder, each chat recorded with its
+  organization. Use `orgs` to leave an organization out.
 
 ## Development
 

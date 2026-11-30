@@ -565,6 +565,24 @@ class ListenerTests(unittest.TestCase):
         status, done = self.request("POST", "/sync-done", {"listing": [], "summary": {}, "cowork": cowork})
         self.assertIsNone(done["commit"])
         self.assertEqual(len(self.git_log()), 1)
+        # Another login's run lists another organization: both lists are kept,
+        # in the same order whichever login ran last.
+        other = "9" * 8 + ORG[8:]
+        theirs = {"orgs": [other], "sessions": [{"id": "cse_y", "org": other, "title": "U", "folders": []}]}
+        self.request("POST", "/sync-done", {"listing": [], "summary": {}, "cowork": theirs})
+        with open(self.cs.COWORK) as f:
+            both = json.load(f)
+        self.assertEqual(both["orgs"], sorted([ORG, other]))
+        self.assertEqual(sorted(s["id"] for s in both["sessions"]), ["cse_x", "cse_y"])
+        status, done = self.request("POST", "/sync-done", {"listing": [], "summary": {}, "cowork": cowork})
+        self.assertIsNone(done["commit"])
+        with open(self.cs.COWORK) as f:
+            again = json.load(f)
+        self.assertEqual((again["orgs"], again["sessions"]), (both["orgs"], both["sessions"]))
+        # A login whose organization has no sessions left clears only its own.
+        self.request("POST", "/sync-done", {"listing": [], "summary": {}, "cowork": {"orgs": [other], "sessions": []}})
+        with open(self.cs.COWORK) as f:
+            self.assertEqual([s["id"] for s in json.load(f)["sessions"]], ["cse_x"])
 
     def test_documents_round_trip_commits(self):
         item = {"org": ORG, "meta": {"uuid": CID}, "conversation": doc_conversation()}

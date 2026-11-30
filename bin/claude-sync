@@ -944,12 +944,26 @@ def update_listing(listing: list, index: dict, docs: dict) -> list:
 
 
 def save_cowork(cowork: dict) -> bool:
-    """Write the latest Cowork session list. Return True if the list changed."""
+    """Write the latest Cowork session list. Return True if the list changed.
+
+    A run lists only the organizations of its own claude.ai login. With the
+    extension in several Chrome profiles, each on another login, the sessions
+    of organizations a run did not list are kept as they were.
+    """
     old = load_json(COWORK, {})
-    new = {"fetched_at": now_iso(), "orgs": cowork.get("orgs") or [],
-           "sessions": cowork.get("sessions") or []}
-    write_atomic(COWORK, dump(new))
-    return (old.get("orgs"), old.get("sessions")) != (new["orgs"], new["sessions"])
+    listed = cowork.get("orgs") or []
+    by_org = {}
+    for s in old.get("sessions") or []:
+        if s.get("org") not in listed:
+            by_org.setdefault(s.get("org"), []).append(s)
+    for org in listed:
+        by_org.setdefault(org, [])
+    for s in cowork.get("sessions") or []:
+        by_org.setdefault(s.get("org"), []).append(s)
+    orgs = sorted(set(listed) | {o for o in old.get("orgs") or [] if o} | {o for o in by_org if o})
+    sessions = [s for org in sorted(by_org, key=lambda o: o or "") for s in by_org[org]]
+    write_atomic(COWORK, dump({"fetched_at": now_iso(), "orgs": orgs, "sessions": sessions}))
+    return (old.get("orgs"), old.get("sessions")) != (orgs, sessions)
 
 
 def git_commit(message: str, cowork_changed: bool = False) -> str | None:

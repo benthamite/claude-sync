@@ -343,10 +343,14 @@ function sameVersion(a, b) {
 // metadata grants a short-lived token for the Claude Docs export tool, which
 // returns one tab, as Markdown with its revision number. A doc whose title or
 // revisions differ from the stored version is sent to the listener.
-async function syncDocuments(summary, errors) {
+async function syncDocuments(summary, errors, orgs) {
   await stage('checking documents');
   const {documents} = await server('GET', '/documents');
-  const ids = Object.keys(documents);
+  // With the extension in several Chrome profiles, the listener also holds
+  // docs of organizations that belong to another profile's login. This login
+  // can't read them, so they are left to that profile's runs.
+  const mine = new Set(orgs.map((o) => o.uuid));
+  const ids = Object.keys(documents).filter((id) => mine.has(documents[id].org));
   if (!ids.length) return;
   let tabId;
   try {
@@ -491,7 +495,7 @@ async function runSync(force = []) {
         batch = [];
       }
     }
-    await syncDocuments(summary, errors);
+    await syncDocuments(summary, errors, orgs);
     await stage('listing Cowork sessions');
     let cowork = null;
     try {
